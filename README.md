@@ -1,37 +1,42 @@
-# Mastra ネストされたストリーミング デモ - Agent編
+# Mastra ネストされたストリーミング デモ - 完全版
 
-このプロジェクトは、**Mastraフレームワークのネストされたストリーミング機能**を可視化するデモアプリケーションです。現在は**Agent部分**が完成しており、今後**Workflow部分**を追加してより深いネストレベルのストリーミングを実現予定です。
+このプロジェクトは、**Mastraフレームワークのネストされたストリーミング機能**を完全に可視化するデモアプリケーションです。**Agent部分**と**Workflow部分**の両方が完成し、2層から4層までのネストレベルのストリーミングを体験できます。
 
-![アプリケーション画面](image/image1.png)
+![Agent画面](image/image1.png)
+
+![Workflow画面](image/image2.png)
 
 ## プロジェクトコンセプト
 
 **ネストされたストリーミング**とは、Mastraエコシステム内で複数レベルの処理が連鎖的に実行される際の、階層化されたリアルタイムデータフローです：
 
 ```
-Agent レベル
+Agent レベル (2層ネスト)
 ├── Tool呼び出しレベル
 │   ├── 外部API呼び出し
 │   └── 結果処理
 └── 最終レスポンス生成
 
-※ 今後追加予定:
-Workflow レベル
-├── Step 1: 天気データ取得
-└── Step 2: Agent活用によるアクティビティ提案
+Workflow レベル (4層ネスト) ✅ 完成！
+├── Step 1: 先生問題出題
+│   └── teacherAgent → weatherTool
+├── Step 2: 学生回答
+│   └── studentAgent
+└── Step 3: 結果統合
+    └── データ結合処理
 ```
 
-## 現在の実装状況
+## 完成した実装
 
-### ✅ 完成: Agent部分
+### ✅ Agent部分（2層ネスト）
 - **teacherAgent** による天気情報取得とアドバイス
 - **streamVNext API** によるネストストリーミング
 - **リアルタイム可視化** でストリームイベントを表示
 
-### 🚧 予定: Workflow部分
-- **weather-workflow** による複数ステップ処理
-- **Agent + Workflow** のネストされた実行
-- より複雑なストリーミング階層の実現
+### ✅ Workflow部分（4層ネスト）**NEW!**
+- **education-workflow** による授業シミュレーション
+- **3ステップ処理**: 先生出題 → 学生回答 → 結果統合
+- **ネストされたAgent実行** で更に深いストリーミング階層
 
 ## 開始方法
 
@@ -49,7 +54,19 @@ bun dev
 
 [http://localhost:3000](http://localhost:3000) をブラウザで開いて結果を確認してください。
 
-天気に関する質問（例：「今日の東京の天気を教えて」）をすることで、ネストされたストリーミングを体験できます。
+### 体験方法
+- **Agentタブ**: 天気に関する質問（例：「今日の東京の天気を教えて」）
+- **Workflowタブ**: 授業トピック（例：「数学」「理科」「国語」）
+
+## Agent vs Workflow 比較
+
+| 項目 | Agent (2層ネスト) | Workflow (4層ネスト) |
+|------|-------------------|---------------------|
+| **構造** | Agent → Tool → Result | Workflow → Step → Agent → Tool |
+| **処理** | 単一エージェント実行 | 複数ステップの連続実行 |
+| **データフロー** | 線形処理 | ステップ間データ受け渡し |
+| **用途** | 単発の問い合わせ | 複雑な業務プロセス |
+| **可視化** | ツール呼び出しレベル | ワークフローレベル |
 
 ## Agent部分の技術実装
 
@@ -69,7 +86,7 @@ export const teacherAgent = new Agent({
 });
 ```
 
-### ネストされたストリーミングフロー
+### 2層ネストストリーミングフロー
 
 #### レベル1: Agent実行開始
 ```typescript
@@ -79,130 +96,238 @@ const stream = agent.streamVNext([{ role: "user", content: message }]);
 #### レベル2: ストリームイベント監視
 ```typescript
 for await (const chunk of stream) {
-  // ネストレベル可視化
   switch(chunk.type) {
-    case "start":         // Agent開始
-    case "step-start":    // ステップ開始  
     case "tool-call":     // ★ Tool呼び出し（ネストレベル開始）
     case "tool-result":   // ★ Tool結果（ネストレベル完了）
-    case "step-finish":   // ステップ完了
-    case "finish":        // Agent完了
   }
 }
 ```
 
-#### レベル3: テキストストリーム処理
+## Workflow部分の技術実装 **NEW!**
+
+### education-workflow構成
+
 ```typescript
-for await (const chunk of stream.textStream) {
-  result += chunk; // リアルタイムテキスト蓄積
+const educationWorkflow = createWorkflow({
+  id: 'education-workflow',
+  inputSchema: topicInputSchema,
+  outputSchema: finalResultSchema,
+})
+  .then(teacherQuestionStep)  // Step 1: 先生出題
+  .then(studentAnswerStep)    // Step 2: 学生回答  
+  .then(combineResultsStep);  // Step 3: 結果統合
+```
+
+### 4層ネストストリーミングフロー
+
+#### レベル1: Workflow実行開始
+```typescript
+const stream = await run.streamVNext({ inputData: { topic: topic } });
+```
+
+#### レベル2: ワークフローステップ監視
+```typescript
+for await (const chunk of stream) {
+  switch(chunk.type) {
+    case "step-start":    // ステップ開始
+    case "step-result":   // ステップ完了
+    case "step-output":   // ★ ネストされたAgent出力
+  }
 }
 ```
 
-### ネストストリーミングの可視化
+#### レベル3: 各ステップ内でのAgent実行
+```typescript
+// teacherQuestionStep内
+const response = teacherAgent.streamVNext([...]);
+await response.pipeTo(writer); // ★ Workflow内にAgent出力をネスト
+```
 
-現在のデモでは以下の階層でストリーミングを可視化します：
+#### レベル4: Agent内でのTool実行
+```typescript
+// teacherAgent実行時（天気関連質問の場合）
+case "tool-call":     // weatherTool呼び出し
+case "tool-result":   // weatherTool結果
+```
 
+### ステップ間データフロー
+
+Workflowでは前のステップの出力が次のステップの入力として自動的に渡されます：
+
+```typescript
+// Step 1 出力 → Step 2 入力
+const teacherQuestionStep = createStep({
+  inputSchema: topicInputSchema,           // { topic: string }
+  outputSchema: questionDataSchema,        // { topic, question, difficulty }
+  execute: async ({ inputData }) => {
+    // inputData.topic でワークフロー入力を取得
+    return { topic, question, difficulty };
+  }
+});
+
+// Step 2 出力 → Step 3 入力
+const studentAnswerStep = createStep({
+  inputSchema: questionDataSchema,         // Step 1の出力を自動受信
+  outputSchema: answerDataSchema,          // { topic, question, difficulty, answer, enthusiasm }
+  execute: async ({ inputData }) => {
+    // inputData.question で前ステップの問題を取得
+    return { ...inputData, answer, enthusiasm };
+  }
+});
+```
+
+## 実際の実行結果例
+
+以下は「数学」トピックでのWorkflow実行結果です：
+
+### Step 1: teacher-question
+```javascript
+{
+  payload: { topic: '数学' },
+  output: {
+    topic: '数学',
+    question: 'りんごが5個あります。友達に2個あげました。今、りんごは何個残っていますか？',
+    difficulty: 'やさしい'
+  },
+  status: 'success'
+}
+```
+
+### Step 2: student-answer
+```javascript
+{
+  payload: { topic: '数学', question: 'りんごが5個...', difficulty: 'やさしい' },
+  output: {
+    topic: '数学',
+    question: 'りんごが5個あります。友達に2個あげました。今、りんごは何個残っていますか？',
+    answer: 'わーい！数学の問題だね！5個から2個を引くんだよね！だから、5 - 2 = 3 になるよ！',
+    enthusiasm: 'とても元気'
+  },
+  status: 'success'
+}
+```
+
+### Step 3: combine-results
+```javascript
+{
+  output: {
+    topic: '数学',
+    teacherQuestion: 'りんごが5個あります。友達に2個あげました。今、りんごは何個残っていますか？',
+    studentAnswer: 'わーい！数学の問題だね！5個から2個を引くんだよね！だから、5 - 2 = 3 になるよ！',
+    teacherFeedback: '学生の回答態度: とても元気、難易度: やさしい',
+    completed: true
+  }
+}
+```
+
+## ネストストリーミングの可視化
+
+### Agentレベル（2層）
 ```
 📊 Agent streamVNext
-├── 🔧 tool-call
+├── 🔧 tool-call (weatherTool)
 │   ├── toolName: "weatherTool"
 │   └── args: { city: "Tokyo" }
 ├── 🌐 [外部API呼び出し実行中...]
 ├── 📥 tool-result  
 │   └── result: { temperature: 25, condition: "sunny" }
-├── 💭 [Agent思考・生成中...]
 └── 📝 最終レスポンス生成
 ```
 
-### コンソールでの詳細モニタリング
+### Workflowレベル（4層）
+```
+🔄 Workflow streamVNext
+├── 📋 step-start: teacher-question
+│   └── 🤖 teacherAgent streamVNext
+│       ├── 🔧 tool-call (必要に応じて)
+│       ├── 📥 tool-result
+│       └── 📤 step-output (ネストされた出力)
+├── ✅ step-result: teacher-question完了
+├── 📋 step-start: student-answer
+│   └── 🤖 studentAgent streamVNext
+│       └── 📤 step-output (ネストされた出力)
+├── ✅ step-result: student-answer完了
+├── 📋 step-start: combine-results
+├── ✅ step-result: combine-results完了
+└── 🏁 finish: ワークフロー完了
+```
 
-開発者コンソールで以下のネストレベルを確認できます：
+## UI機能
 
+### Agentタブ
+- **🔧 ツール呼び出し表示**: 天気ツールの実行詳細
+- **📊 ツール結果表示**: API結果のJSON表示
+- **👨‍🏫 エージェント応答**: 教育的な最終回答
+- **📈 使用量統計**: トークン使用量の詳細
+
+### Workflowタブ **NEW!**
+- **📊 ステップ進行状況**: 各ステップのリアルタイム実行状況
+- **🤖 ネストされたAgent出力**: ステップ内でのAgent実行詳細
+- **📋 ステップ結果**: 各ステップの入出力データ
+- **🎓 最終結果**: 統合された授業結果
+- **🔍 デバッグ情報**: 全ワークフローイベントの詳細
+
+## コンソールでの詳細モニタリング
+
+### Agentレベル
 ```typescript
 // Tool呼び出しレベル
-console.log("tool-call args", chunk.payload.args)      // 入力パラメータ
-console.log("tool-call toolName", chunk.payload.toolName) // 実行ツール名
+console.log("tool-call args", chunk.payload.args)      
+console.log("tool-call toolName", chunk.payload.toolName)
 
 // Tool結果レベル  
-console.log("tool-result", chunk.payload.result)       // 実行結果データ
+console.log("tool-result", chunk.payload.result)       
 ```
 
-### UI表示によるネスト可視化
-
-クライアント側で以下の階層情報をリアルタイム表示：
-
-#### 🔧 ツール呼び出し表示
-- **ツール名**: weatherTool
-- **実行ID**: tool-call-uuid  
-- **引数**: `{ "city": "Tokyo" }`
-
-#### 📊 ツール結果表示
-- **ツール名**: weatherTool
-- **実行ID**: tool-call-uuid（対応関係明確化）
-- **結果**: `{ "temperature": 25, "condition": "sunny", ... }`
-
-#### 👨‍🏫 Agent最終レスポンス
-- Tool結果を統合した教育的な回答
-- 安全注意事項と学習要素を含む
-
-#### 📈 使用量統計  
-- **プロンプトトークン**: Tool呼び出し含む入力
-- **完了トークン**: Tool結果統合含む出力
-- **合計**: ネストされた処理全体のコスト
-
-## 今後のWorkflow拡張
-
-### 予定されているネスト構造
-
+### Workflowレベル
 ```typescript
-// weather-workflow (今後実装)
-Workflow レベル
-├── Step 1: fetchWeather
-│   └── 外部API呼び出し（Open-Meteo）
-└── Step 2: planActivities  
-    └── Agent呼び出し（weatherAgent）★ さらなるネスト
-        ├── tool-call (Agent内)
-        ├── tool-result (Agent内) 
-        └── 最終回答生成
+// Workflowステップレベル
+console.log("Step started:", chunk.payload.stepName)
+console.log("Step completed:", chunk.payload.stepName, chunk.payload.status)
+
+// ネストされたAgent出力レベル
+console.log("Nested agent output:", chunk.payload.output)
 ```
-
-### より深いネストストリーミング体験
-
-Workflow追加後は以下のような3階層ネストを実現予定：
-
-1. **Workflowレベル**: ステップ間の連携
-2. **Agentレベル**: 各ステップ内での思考・判断  
-3. **Toolレベル**: 具体的な処理実行
-
-これにより、Mastraエコシステムの真のネストストリーミング能力を完全に可視化できます。
 
 ## 技術詳細
 
-### streamVNext APIの特徴
+### streamVNext APIの階層別特徴
 
+#### Agentレベル
 ```typescript
-// 利用可能なストリームプロパティ
-stream.textStream    // テキストストリーム（レベル3）
-stream.toolCalls     // ツール呼び出し履歴（レベル2）
-stream.toolResults   // ツール実行結果（レベル2）  
-stream.usage         // 全レベル統合使用量
-stream.finishReason  // 終了理由
+// 利用可能なプロパティ
+stream.textStream    // テキストストリーム
+stream.toolCalls     // ツール呼び出し履歴
+stream.toolResults   // ツール実行結果  
+stream.usage         // トークン使用量
 ```
 
-### ストリームイベント階層
+#### Workflowレベル
+```typescript
+// 利用可能なプロパティ
+stream.result        // ワークフロー最終結果とステップ詳細
+// ストリームイベント
+{ type: "step-start", payload: { stepName, args, stepCallId } }
+{ type: "step-result", payload: { stepName, result, status } }
+{ type: "step-output", payload: { output, toolCallId, toolName } }
+{ type: "finish", payload: { totalUsage } }
+```
+
+### ストリームイベント完全階層
 
 ```typescript
-// レベル1: Agent制御
+// Workflowレベル
+{ type: "start", from: "WORKFLOW" }
+{ type: "step-start", from: "WORKFLOW" }
+{ type: "step-output", from: "USER" }      // ★ ネストされたAgent出力
+{ type: "step-result", from: "WORKFLOW" }
+{ type: "finish", from: "WORKFLOW" }
+
+// Agentレベル（step-output内にネスト）
 { type: "start", from: "AGENT" }
+{ type: "tool-call", from: "AGENT" }       // ★ さらにネストされたTool
+{ type: "tool-result", from: "AGENT" }
 { type: "finish", from: "AGENT" }
-
-// レベル2: Step制御  
-{ type: "step-start", from: "AGENT" }
-{ type: "step-finish", from: "AGENT" }
-
-// レベル3: Tool制御（★ネストの核心）
-{ type: "tool-call", from: "AGENT" }   // ネスト開始
-{ type: "tool-result", from: "AGENT" } // ネスト完了
 ```
 
 ## より詳しく学ぶ

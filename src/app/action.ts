@@ -76,3 +76,138 @@ const usage = await stream.usage;
     usage: usage
   });
 }
+
+export async function runEducationWorkflow(formData: FormData): Promise<string> {
+  const topic = formData.get("topic")?.toString();
+  
+  if (!topic) {
+    return JSON.stringify({
+      error: "トピックを入力してください！",
+      workflowEvents: [],
+      finalResult: null
+    });
+  }
+
+  const workflow = mastra.getWorkflow("educationWorkflow")
+  const run = await workflow.createRunAsync();
+
+  try {
+  const stream = await run.streamVNext({
+    inputData: { topic: topic },
+  })
+    const workflowEvents: any[] = [];
+    let finalResult = null;
+    const x = await stream.result
+    if(x) {
+    console.log("stream result", x.steps)
+//     stream result {
+//   input: { topic: '数学' },
+//   'teacher-question': {
+//     payload: { topic: '数学' },
+//     startedAt: 1754047291591,
+//     status: 'success',
+//     output: {
+//       topic: '数学',
+//       question: 'りんごが5個あります。友達に2個あげました。今、りんごは何個残っていますか？',
+//       difficulty: 'やさしい'
+//     },
+//     endedAt: 1754047294235
+//   },
+//   'student-answer': {
+//     payload: {
+//       topic: '数学',
+//       question: 'りんごが5個あります。友達に2個あげました。今、りんごは何個残っていますか？',
+//       difficulty: 'やさしい'
+//     },
+//     startedAt: 1754047294235,
+//     status: 'success',
+//     output: {
+//       topic: '数学',
+//       question: 'りんごが5個あります。友達に2個あげました。今、りんごは何個残っていますか？',
+//       difficulty: 'やさしい',
+//       answer: 'わーい！数学の問題だね！りんごが5個あって、友達に2個あげたら、残りはどうなるのかな？\n' +
+//         '\n' +
+//         '5個から2個を引くんだよね！だから、5 - 2 = 3 になるよ！ \n' +
+//         '\n' +
+//         'だから、今はりんごが3個残ってるんだ！すごーい！これで合ってるかな？他にも問題があったら教えてね！',
+//       enthusiasm: 'とても元気'
+//     },
+//     endedAt: 1754047296865
+//   },
+//   'combine-results': {
+//     payload: {
+//       topic: '数学',
+//       question: 'りんごが5個あります。友達に2個あげました。今、りんごは何個残っていますか？',
+//       difficulty: 'やさしい',
+//       answer: 'わーい！数学の問題だね！りんごが5個あって、友達に2個あげたら、残りはどうなるのかな？\n' +
+//         '\n' +
+//         '5個から2個を引くんだよね！だから、5 - 2 = 3 になるよ！ \n' +
+//         '\n' +
+//         'だから、今はりんごが3個残ってるんだ！すごーい！これで合ってるかな？他にも問題があったら教えてね！',
+//       enthusiasm: 'とても元気'
+//     },
+//     startedAt: 1754047296866,
+//     status: 'success',
+//     output: {
+//       topic: '数学',
+//       teacherQuestion: 'りんごが5個あります。友達に2個あげました。今、りんごは何個残っていますか？',
+//       studentAnswer: 'わーい！数学の問題だね！りんごが5個あって、友達に2個あげたら、残りはどうなるのかな？\n' +
+//         '\n' +
+//         '5個から2個を引くんだよね！だから、5 - 2 = 3 になるよ！ \n' +
+//         '\n' +
+//         'だから、今はりんごが3個残ってるんだ！すごーい！これで合ってるかな？他にも問題があったら教えてね！',
+//       teacherFeedback: '学生の回答態度: とても元気、難易度: やさしい',
+//       completed: true
+//     },
+//     endedAt: 1754047296866
+//   }
+// }
+    }
+
+    // ワークフローストリームイベントの処理  
+    for await (const chunk of stream) {
+       
+      workflowEvents.push(chunk);
+      
+      // ログ出力（デバッグ用）
+      
+    //   if (chunk.type === "step-start") {
+    //     console.log("Step started:", chunk.payload.stepName);
+    //   }
+      
+    //   if (chunk.type === "step-result") {
+    //     console.log("Step completed:", chunk.payload.stepName, chunk.payload.status);
+    //   }
+      
+    //   if (chunk.type === "step-output") {
+    //     console.log("Nested agent output:", chunk.payload.output);
+    // Nested agent output: {
+    //   type: 'text-delta',
+    //   runId: undefined,
+    //   from: 'AGENT',
+    //   payload: { text: 'あ' }
+    // }
+    //     console.log("Nested agent toolName:", chunk.payload.toolName);
+    //   }
+      
+    //   if (chunk.type === "finish") {
+    //     console.log("Workflow finished");
+    //     finalResult = ""
+    //   }
+    }
+
+    return JSON.stringify({
+      error: null,
+      workflowEvents: workflowEvents,
+      finalResult: finalResult
+    });
+
+  } catch (error) {
+    console.error("Workflow execution error:", error);
+    return JSON.stringify({
+      error: "ワークフロー実行中にエラーが発生しました。",
+      workflowEvents: [],
+      finalResult: null
+    });
+  }
+}
