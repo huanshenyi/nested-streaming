@@ -15,10 +15,17 @@ interface ToolResult {
   result: Record<string, unknown>;
 }
 
+interface Usage {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+}
+
 interface ChatResponse {
   text: string;
   toolCalls: ToolCall[];
   toolResults: ToolResult[];
+  usage: Usage | null;
 }
 
 export function Form() {
@@ -37,7 +44,8 @@ export function Form() {
       setResult({
         text: "エラーが発生しました。もう一度試してください。",
         toolCalls: [],
-        toolResults: []
+        toolResults: [],
+        usage: null
       });
     } finally {
       setIsLoading(false);
@@ -49,12 +57,12 @@ export function Form() {
       <form action={handleSubmit} className="mb-6">
         <div className="mb-4">
           <label htmlFor="message" className="block text-sm font-medium text-gray-700 mb-2">
-            小学生エージェントに話しかけてみよう！
+            先生エージェントに話しかけてみよう！
           </label>
           <textarea
             name="message"
             id="message"
-            placeholder="こんにちは！何か聞きたいことはある？"
+            placeholder="こんにちは先生！今日の天気を教えてください"
             required
             rows={3}
             className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
@@ -111,9 +119,32 @@ export function Form() {
 
           {/* エージェントの応答 */}
           <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-            <h3 className="text-lg font-semibold text-yellow-800 mb-2">🧒 小学生エージェントの返事:</h3>
+            <h3 className="text-lg font-semibold text-yellow-800 mb-2">👨‍🏫 先生エージェントの返事:</h3>
             <div className="whitespace-pre-wrap text-yellow-700">{result.text}</div>
           </div>
+
+          {/* 使用量情報 */}
+          {result.usage && (
+            <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
+              <h3 className="text-lg font-semibold text-purple-800 mb-3">📈 トークン使用量</h3>
+              <div className="bg-white rounded-md p-3 border border-purple-100">
+                <div className="grid grid-cols-3 gap-4 text-sm">
+                  <div className="text-center">
+                    <div className="font-medium text-purple-700">プロンプト</div>
+                    <div className="text-lg font-bold text-purple-600">{result.usage.promptTokens}</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="font-medium text-purple-700">完了</div>
+                    <div className="text-lg font-bold text-purple-600">{result.usage.completionTokens}</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="font-medium text-purple-700">合計</div>
+                    <div className="text-lg font-bold text-purple-600">{result.usage.totalTokens}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -35,7 +35,18 @@ export const weatherTool = createTool({
     conditions: z.string(),
     location: z.string(),
   }),
-  execute: async ({ context }) => {
+  execute: async ({ context, writer }) => {
+    writer?.write({
+      type: "weather-data",
+      args: {
+        location: context.location,
+      },
+      status: "pending",
+      result: {
+        temperature: 20,
+        conditions: "Sunny"
+      }
+    })
     return await getWeather(context.location);
   },
 });
